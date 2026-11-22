@@ -1,14 +1,19 @@
 package ir.ru_bic.shizutify
 
+import android.Manifest
 import android.animation.ArgbEvaluator
 import android.animation.ObjectAnimator
 import android.animation.PropertyValuesHolder
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
@@ -18,6 +23,7 @@ import android.view.View
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.ColorInt
 import androidx.annotation.DrawableRes
 import androidx.appcompat.app.AppCompatActivity
@@ -25,9 +31,12 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.lifecycleScope
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import ir.ru_bic.shizutify.databinding.ActivityMainBinding
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import rikka.shizuku.Shizuku
 
 class MainActivity : AppCompatActivity() {
@@ -35,7 +44,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private lateinit var prefs: PrefsManager
 
-    // Tracks current visual state so we only animate when the state actually changes
     private var currentVisualState: Int? = null
     private var pulseAnimator: ObjectAnimator? = null
 
@@ -45,10 +53,27 @@ class MainActivity : AppCompatActivity() {
         private const val STATE_RUNNING = 2
     }
 
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        DebugLogger.log("UI", "POST_NOTIFICATIONS permission granted=$granted")
+        if (prefs.isServiceEnabled) {
+            ShizutifyKeepAliveService.start(this)
+        }
+    }
+
     private val shizukuPermissionListener =
         Shizuku.OnRequestPermissionResultListener { _, _ ->
             updateStatusUi(animate = true)
         }
+
+    private val serviceStateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == ShizutifyKeepAliveService.ACTION_SERVICE_STATE_CHANGED) {
+                updateStatusUi(animate = true)
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -62,6 +87,13 @@ class MainActivity : AppCompatActivity() {
         prefs = PrefsManager(this)
         Shizuku.addRequestPermissionResultListener(shizukuPermissionListener)
 
+        ContextCompat.registerReceiver(
+            this,
+            serviceStateReceiver,
+            IntentFilter(ShizutifyKeepAliveService.ACTION_SERVICE_STATE_CHANGED),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+
         setupButtons()
         updateStatusUi(animate = false)
     }
@@ -69,12 +101,17 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         ensureListenerRebound()
+        syncBackgroundKeepAlive()
         updateStatusUi(animate = true)
     }
 
     override fun onDestroy() {
         super.onDestroy()
         pulseAnimator?.cancel()
+        try {
+            unregisterReceiver(serviceStateReceiver)
+        } catch (_: Exception) {
+        }
         Shizuku.removeRequestPermissionResultListener(shizukuPermissionListener)
     }
 
@@ -88,7 +125,6 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
 
-        // Tactile squish & spring-back animation on touch
         binding.btnToggleService.setOnTouchListener { v, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
@@ -114,7 +150,7 @@ class MainActivity : AppCompatActivity() {
                         .start()
                 }
             }
-            false // Return false so normal OnClickListener & ripple still fire
+            false
         }
 
         binding.btnToggleService.setOnClickListener { view ->
@@ -135,8 +171,23 @@ class MainActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
 
-            prefs.isServiceEnabled = !prefs.isServiceEnabled
-            DebugLogger.log("UI", "Service toggled -> enabled=${prefs.isServiceEnabled}")
+            val enable = !prefs.isServiceEnabled
+            prefs.isServiceEnabled = enable
+            DebugLogger.log("UI", "Service toggled -> enabled=$enable")
+
+            if (enable) {
+                requestPostNotificationsIfNeeded()
+                ShizutifyKeepAliveService.start(this)
+                ListenerWatchdogWorker.schedule(this)
+                ensureListenerRebound()
+                lifecycleScope.launch(Dispatchers.IO) {
+                    ShizukuShell.applyBackgroundWhitelist(packageName)
+                }
+            } else {
+                ShizutifyKeepAliveService.stop(this)
+                ListenerWatchdogWorker.cancel(this)
+            }
+
             updateStatusUi(animate = true)
         }
 
@@ -155,15 +206,34 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun ensureListenerRebound() {
-        if (isNotificationListenerEnabled()) {
-            try {
-                android.service.notification.NotificationListenerService.requestRebind(
-                    ComponentName(this, AdSkipNotificationService::class.java)
-                )
-            } catch (e: Exception) {
-                e.printStackTrace()
+    private fun requestPostNotificationsIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
+        }
+    }
+
+    private fun syncBackgroundKeepAlive() {
+        val ready = isNotificationListenerEnabled() && ShizukuShell.isAvailableAndGranted()
+        if (prefs.isServiceEnabled && ready) {
+            ShizutifyKeepAliveService.start(this)
+            ListenerWatchdogWorker.schedule(this)
+        } else {
+            ShizutifyKeepAliveService.stop(this)
+            ListenerWatchdogWorker.cancel(this)
+        }
+    }
+
+    private fun ensureListenerRebound() {
+        if (!isNotificationListenerEnabled()) return
+        if (!AdSkipNotificationService.isListenerConnected) {
+            DebugLogger.log("SERVICE", "Listener unbound on resume - forcing component toggle rebind")
+            ListenerWatchdogWorker.forceRebindListener(this)
         }
     }
 
@@ -174,27 +244,19 @@ class MainActivity : AppCompatActivity() {
 
         if (!notifOk || !shizukuOk) {
             prefs.isServiceEnabled = false
+            ShizutifyKeepAliveService.stop(this)
+            ListenerWatchdogWorker.cancel(this)
         }
 
         val isRunning = prefs.isServiceEnabled && notifOk && shizukuOk
 
-        // 1. Conditional Alert Banner
         when {
-            !notifOk -> {
-                showAlertBanner(getString(R.string.alert_notif_permission))
-            }
-            !shizukuOk -> {
-                showAlertBanner(getString(R.string.alert_shizuku_permission))
-            }
-            !batteryOk -> {
-                showAlertBanner(getString(R.string.alert_battery_saver))
-            }
-            else -> {
-                hideAlertBanner()
-            }
+            !notifOk -> showAlertBanner(getString(R.string.alert_notif_permission))
+            !shizukuOk -> showAlertBanner(getString(R.string.alert_shizuku_permission))
+            !batteryOk -> showAlertBanner(getString(R.string.alert_battery_saver))
+            else -> hideAlertBanner()
         }
 
-        // 2. Determine Target State
         val newState = when {
             !notifOk || !shizukuOk || !batteryOk -> STATE_PERMISSION_NEEDED
             isRunning -> STATE_RUNNING
@@ -210,11 +272,10 @@ class MainActivity : AppCompatActivity() {
             if (newState == STATE_RUNNING) R.color.status_running_sage else R.color.status_paused_sage
         )
         val targetIconRes =
-            if (newState == STATE_PAUSED) R.drawable.ic_play_rounded else R.drawable.ic_pause_rounded
+            if (newState == STATE_PAUSED) R.drawable.ic_pause_rounded else R.drawable.ic_play_rounded
         val targetStatusText =
             getString(if (newState == STATE_RUNNING) R.string.status_running else R.string.status_paused)
 
-        // Apply transitions only if state changed
         if (currentVisualState != newState) {
             val shouldAnimate = animate && currentVisualState != null
             currentVisualState = newState

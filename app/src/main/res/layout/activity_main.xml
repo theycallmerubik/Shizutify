@@ -5,6 +5,8 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/bg_alabaster"
+    android:clipToPadding="false"
+    android:clipChildren="false"
     android:paddingHorizontal="20dp"
     android:paddingVertical="16dp">
 
@@ -59,6 +61,8 @@
         android:layout_height="wrap_content"
         android:gravity="center"
         android:orientation="vertical"
+        android:clipToPadding="false"
+        android:clipChildren="false"
         app:layout_constraintBottom_toTopOf="@+id/cardAlertBanner"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"

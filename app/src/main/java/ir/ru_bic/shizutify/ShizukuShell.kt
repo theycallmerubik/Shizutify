@@ -147,4 +147,19 @@ object ShizukuShell {
             DebugLogger.log("ERROR", "Shizuku runCommand failed: ${e.message}")
         }
     }
+
+    fun applyBackgroundWhitelist(packageName: String) {
+        if (!isAvailableAndGranted()) {
+            DebugLogger.log("SHIZUKU", "Skipping background whitelist: Shizuku unavailable")
+            return
+        }
+
+        val cmd = buildString {
+            append("dumpsys deviceidle whitelist +$packageName ; ")
+            append("cmd appops set $packageName RUN_ANY_IN_BACKGROUND allow ; ")
+            append("cmd appops set $packageName RUN_IN_BACKGROUND allow")
+        }
+        DebugLogger.log("SHIZUKU", "Applying background whitelist for $packageName")
+        runCommand(cmd)
+    }
 }

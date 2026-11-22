@@ -4,6 +4,8 @@
     android:id="@+id/rootMoreInfo"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:clipToPadding="false"
+    android:clipChildren="false"
     android:background="@color/bg_alabaster"
     android:paddingHorizontal="20dp"
     android:paddingVertical="16dp">

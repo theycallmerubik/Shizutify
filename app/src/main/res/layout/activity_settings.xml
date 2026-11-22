@@ -4,12 +4,16 @@
     android:id="@+id/rootSettings"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:clipToPadding="false"
+    android:clipChildren="false"
     android:background="@color/bg_alabaster"
     android:fillViewport="true">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:clipToPadding="false"
+        android:clipChildren="false"
         android:orientation="vertical"
         android:paddingHorizontal="20dp"
         android:paddingVertical="16dp">
