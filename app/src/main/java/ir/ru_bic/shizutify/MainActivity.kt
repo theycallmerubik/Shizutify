@@ -405,19 +405,59 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun isShizukuInstalled(): Boolean {
+        return try {
+            packageManager.getPackageInfo("moe.shizuku.privileged.api", 0)
+            true
+        } catch (_: PackageManager.NameNotFoundException) {
+            false
+        }
+    }
+
+    private fun openUrl(url: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (e: Exception) {
+            DebugLogger.log("ERROR", "Failed to open URL $url: ${e.message}")
+        }
+    }
+
     private fun requestShizukuPermission() {
         try {
             if (Shizuku.pingBinder()) {
                 Shizuku.requestPermission(1001)
+                return
+            }
+
+            if (!isShizukuInstalled()) {
+                MaterialAlertDialogBuilder(this)
+                    .setTitle("Shizuku Not Installed")
+                    .setMessage(
+                        "Shizutify requires Shizuku to skip ads without root. " +
+                                "Install Shizuku-Next (recommended) or the official Shizuku release from GitHub, then start its service."
+                    )
+                    .setPositiveButton("Shizuku-Next (Recommended)") { _, _ ->
+                        openUrl("https://github.com/rushiranpise/Shizuku-Next/releases/latest")
+                    }
+                    .setNegativeButton("Official Shizuku") { _, _ ->
+                        openUrl("https://github.com/RikkaApps/Shizuku/releases/latest")
+                    }
+                    .setNeutralButton("Cancel", null)
+                    .show()
             } else {
                 MaterialAlertDialogBuilder(this)
                     .setTitle("Shizuku Not Running")
                     .setMessage("Please open the Shizuku app and start the Shizuku service first.")
-                    .setPositiveButton("OK", null)
+                    .setPositiveButton("Open Shizuku") { _, _ ->
+                        packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")?.let {
+                            startActivity(it)
+                        }
+                    }
+                    .setNegativeButton("Cancel", null)
                     .show()
             }
         } catch (e: Exception) {
-            e.printStackTrace()
+            DebugLogger.log("ERROR", "Shizuku permission check failed: ${e.message}")
         }
     }
 
