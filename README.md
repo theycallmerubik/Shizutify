@@ -34,7 +34,7 @@ Shizutify is a lightweight, open-source Android utility that automatically skips
 2. **[Shizuku](https://shizuku.rikka.app/)** must be installed and actively running on your device (can be started via Wireless Debugging, ADB, or Root).
 
 > [!TIP]
-> The official Shizuku app can sometimes stop automatically in the background. To prevent this, uninstall the original Shizuku app and install this [Shizuku Fork](https://github.com/thedjchi/Shizuku). Start Shizuku normally, tap the **Settings** icon in the top-right corner, and enable **Watchdog** to keep the service running reliably.
+> The official Shizuku app can sometimes stop automatically in the background. To prevent this, uninstall the original Shizuku app and install **[Shizuku-Next](https://github.com/rushiranpise/Shizuku-Next/releases/latest)** (an actively maintained fork). Start Shizuku-Next normally, tap the **Settings** icon in the buttom-right corner, and enable **Watchdog** to keep the service running reliably.
 
 ## 🚀 Installation & Setup
 
@@ -93,7 +93,7 @@ Contributions, bug reports, and feature requests are welcome! Feel free to open 
 ## 🙏 Acknowledgments
 
 - [RikkaApps](https://github.com/RikkaApps/Shizuku) for creating Shizuku.
-- [thedjchi](https://github.com/thedjchi/Shizuku) for maintaining the Watchdog Shizuku fork.
+- [rushiranpise](https://github.com/rushiranpise/Shizuku-Next) for maintaining Shizuku-Next
 
 ## 📝 License
 
