@@ -37,7 +37,7 @@
 2. نصب و فعال بودن **[Shizuku](https://shizuku.rikka.app/)** روی دستگاه (قابل اجرا از طریق Wireless Debugging، ADB یا Root).
 
 > [!TIP]
-> نسخه رسمی اپلیکیشن Shizuku گاهی به صورت خودکار در پس‌زمینه متوقف می‌شود. برای جلوگیری از این مشکل، نسخه اصلی Shizuku را حذف کرده و این [فورک Shizuku](https://github.com/thedjchi/Shizuku) را نصب کنید. سپس Shizuku را به صورت عادی اجرا کرده، وارد بخش **Settings** (آیکون بالا سمت راست) شوید و گزینه **Watchdog** را فعال کنید تا سرویس به صورت پایدار فعال بماند.
+> نسخه رسمی اپلیکیشن Shizuku گاهی به صورت خودکار در پس‌زمینه متوقف می‌شود. برای جلوگیری از این مشکل، نسخه اصلی Shizuku را حذف کرده و **[Shizuku-Next](https://github.com/rushiranpise/Shizuku-Next/releases/latest)** (فورک به‌روز و فعال Shizuku) را نصب کنید. سپس Shizuku-Next را به صورت عادی اجرا کرده، وارد بخش **Settings** (آیکون پایین سمت راست) شوید و گزینه **Watchdog** را فعال کنید تا سرویس به صورت پایدار فعال بماند.
 
 ## 🚀 نصب و راه‌اندازی
 
@@ -108,8 +108,8 @@ git clone [https://github.com/theycallmerubik/Shizutify.git](https://github.com/
 ## 🙏 قدردانی
 
 - از [RikkaApps](https://github.com/RikkaApps/Shizuku) برای ساخت Shizuku.
-- از [thedjchi](https://github.com/thedjchi/Shizuku) برای نگهداری فورک Watchdog از Shizuku.
-
+- از [rushiranpise](https://github.com/rushiranpise/Shizuku-Next) برای نگهداری Shizuku-Next.
+  
 ## 📝 مجوز (License)
 
 این پروژه تحت مجوز MIT منتشر شده است — برای جزئیات بیشتر فایل [LICENSE](https://github.com/theycallmerubik/Shizutify/blob/master/LICENSE) را مشاهده کنید.
